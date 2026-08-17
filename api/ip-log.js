@@ -26,6 +26,10 @@ module.exports = async (req, res) => {
     return res.status(400).json({ error: 'missing name' });
   }
 
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+    return res.status(500).json({ error: 'Redis not configured' });
+  }
+
   // Look up webhook from Redis
   const redis = new Redis({
     url: process.env.UPSTASH_REDIS_REST_URL,
