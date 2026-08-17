@@ -1,5 +1,7 @@
 // Vercel API Route: /api/ip-log
-// POST /api/ip-log { w: <base64 webhook>, n: <name> } → logs IP, returns 200
+// POST /api/ip-log { name: "catphoto" } → looks up webhook from Redis, logs IP
+const { Redis } = require('@upstash/redis');
+
 module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -10,36 +12,31 @@ module.exports = async (req, res) => {
 
   res.setHeader('Access-Control-Allow-Origin', '*');
 
-  let rawW, label;
-  if (req.method === 'POST') {
-    // Manually parse JSON body
-    let body = {};
-    try {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const raw = Buffer.concat(chunks).toString();
-      body = JSON.parse(raw || '{}');
-    } catch (e) { body = {}; }
-    rawW = body.w;
-    label = body.n;
-  } else {
-    rawW = req.query.w;
-    label = req.query.n;
-  }
-
-  // Decode Base64 webhook URL
-  let webhookUrl;
+  let name;
   try {
-    webhookUrl = Buffer.from(rawW, 'base64url').toString('utf8');
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+    name = body.name;
   } catch (e) {
-    webhookUrl = rawW;
+    return res.status(400).json({ error: 'bad body' });
   }
 
+  if (!name) {
+    return res.status(400).json({ error: 'missing name' });
+  }
+
+  // Look up webhook from Redis
+  const redis = new Redis({
+    url: process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+  });
+
+  const webhookUrl = await redis.get(`iplog:${name}`);
   if (!webhookUrl) {
-    return res.redirect(302, '/?error=no_webhook');
+    return res.status(404).json({ error: 'not found' });
   }
 
-  const name = decodeURIComponent(label || 'target');
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim()
     || req.headers['x-real-ip']
     || 'unknown';
@@ -79,19 +76,19 @@ module.exports = async (req, res) => {
   } catch (e) {}
 
   const embed = {
-    title: `🎣 IP Logged — ${name}`,
+    title: `\ud83c\udfaf IP Logged \u2014 ${name}`,
     color: 0xff0000,
     fields: [
-      { name: '🌐 IP Address', value: `\`${ip}\``, inline: true },
-      { name: '📍 Location', value: `${city}, ${region} [${country}]`, inline: true },
-      { name: '🏢 ISP / Org', value: org.length > 100 ? org.slice(0, 97) + '...' : org, inline: false },
-      { name: '💻 OS', value: os, inline: true },
-      { name: '🧭 Browser', value: browser, inline: true },
-      { name: '🌐 Language', value: acceptLang.split(',')[0], inline: true },
-      { name: '🔗 Referer', value: referer.length > 200 ? referer.slice(0, 197) + '...' : referer, inline: false },
-      { name: '📱 User Agent', value: userAgent.length > 250 ? userAgent.slice(0, 247) + '...' : userAgent, inline: false },
+      { name: '\ud83c\udf10 IP Address', value: `\`${ip}\``, inline: true },
+      { name: '\ud83d\udccd Location', value: `${city}, ${region} [${country}]`, inline: true },
+      { name: '\ud83c\udfe2 ISP / Org', value: org.length > 100 ? org.slice(0, 97) + '...' : org, inline: false },
+      { name: '\ud83d\udcbb OS', value: os, inline: true },
+      { name: '\ud83e\udded Browser', value: browser, inline: true },
+      { name: '\ud83c\udf10 Language', value: acceptLang.split(',')[0], inline: true },
+      { name: '\ud83d\udd17 Referer', value: referer.length > 200 ? referer.slice(0, 197) + '...' : referer, inline: false },
+      { name: '\ud83d\udcf1 User Agent', value: userAgent.length > 250 ? userAgent.slice(0, 247) + '...' : userAgent, inline: false },
     ],
-    footer: { text: 'IP Logger © tuffcats' },
+    footer: { text: 'IP Logger \u00a9 tuffcats' },
     timestamp: timestamp,
   };
 

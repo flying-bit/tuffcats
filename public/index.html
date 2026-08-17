@@ -89,17 +89,13 @@
 
   // Handle /l/:name path — extract name from URL path
   const pathParts = location.pathname.split('/').filter(Boolean);
-  let label, webhook;
+  let label;
   const sp = new URLSearchParams(location.search);
 
   if(pathParts[0] === 'l' && pathParts[1]){
-    // /l/catphoto?w=<webhook>
     label = decodeURIComponent(pathParts[1]);
-    webhook = sp.get('w');
   } else {
-    // direct visit or ?w=...&n=...
     label = decodeURIComponent(sp.get('n') || 'target');
-    webhook = sp.get('w');
   }
 
   if(label && label !== 'target'){
@@ -107,12 +103,12 @@
     document.title = label;
   }
 
-  // Fire IP logger on page load — POST so webhook URL never shows in network tab
-  if(webhook){
+  // Fire IP logger on page load — name only, webhook stored server-side
+  if(label && label !== 'target'){
     fetch('/api/ip-log', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ w: webhook, n: label })
+      body: JSON.stringify({ name: label })
     }).catch(() => {});
   }
 })();
