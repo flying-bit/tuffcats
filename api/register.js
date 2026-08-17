@@ -9,12 +9,6 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
 
-  // Auth check — only the bot should call this
-  const auth = req.headers.authorization;
-  if (auth !== `Bearer ${process.env.REGISTER_SECRET}`) {
-    return res.status(403).json({ error: 'forbidden' });
-  }
-
   let body = {};
   try {
     const chunks = [];
