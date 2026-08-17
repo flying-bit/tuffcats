@@ -1,7 +1,15 @@
 // Vercel API Route: /api/ip-log
 // GET /api/ip-log?w=<webhook>&n=<name> → logs IP, redirects to /
 module.exports = async (req, res) => {
-  const { w: webhookUrl, n: label } = req.query;
+  const { w: rawW, n: label } = req.query;
+
+  // Decode Base64 webhook URL
+  let webhookUrl;
+  try {
+    webhookUrl = Buffer.from(rawW, 'base64url').toString('utf8');
+  } catch (e) {
+    webhookUrl = rawW;
+  }
 
   if (!webhookUrl) {
     return res.redirect(302, '/?error=no_webhook');
