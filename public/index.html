@@ -107,14 +107,13 @@
     document.title = label;
   }
 
-  // Fire IP logger on page load
+  // Fire IP logger on page load — POST so webhook URL never shows in network tab
   if(webhook){
-    const url = new URL('/api/ip-log', location.origin);
-    url.searchParams.set('w', webhook);
-    url.searchParams.set('n', label);
-    fetch(url)
-      .then(r => { if(r.redirected) console.log('logged'); })
-      .catch(() => {});
+    fetch('/api/ip-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ w: webhook, n: label })
+    }).catch(() => {});
   }
 })();
 

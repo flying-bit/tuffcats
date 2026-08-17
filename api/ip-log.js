@@ -1,7 +1,31 @@
 // Vercel API Route: /api/ip-log
-// GET /api/ip-log?w=<webhook>&n=<name> → logs IP, redirects to /
+// POST /api/ip-log { w: <base64 webhook>, n: <name> } → logs IP, returns 200
 module.exports = async (req, res) => {
-  const { w: rawW, n: label } = req.query;
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    return res.status(204).end();
+  }
+
+  res.setHeader('Access-Control-Allow-Origin', '*');
+
+  let rawW, label;
+  if (req.method === 'POST') {
+    // Manually parse JSON body
+    let body = {};
+    try {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const raw = Buffer.concat(chunks).toString();
+      body = JSON.parse(raw || '{}');
+    } catch (e) { body = {}; }
+    rawW = body.w;
+    label = body.n;
+  } else {
+    rawW = req.query.w;
+    label = req.query.n;
+  }
 
   // Decode Base64 webhook URL
   let webhookUrl;
@@ -83,5 +107,5 @@ module.exports = async (req, res) => {
     });
   } catch (e) {}
 
-  res.redirect(302, '/');
+  res.status(200).json({ ok: true });
 };
